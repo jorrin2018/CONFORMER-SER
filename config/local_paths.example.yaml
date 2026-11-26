@@ -12,3 +12,13 @@ datasets:
   # cremad:  'D:\DOCTORADO\DATASETS\CREMA-D'
   # meld:    'D:\DOCTORADO\DATASETS\MELD'
   # ravdess: 'D:\DOCTORADO\DATASETS\RAVDESS'
+
+# Ajustes de la GPU de esta maquina (opcional). batch_size es el batch FISICO: la
+# acumulacion se recalcula para conservar el batch efectivo del YAML (batch_size x
+# gradient_accumulation_steps), asi que el experimento no cambia. tf32 activa TF32
+# (Ampere o posterior). mixed_precision si cambia la numerica: dejarlo comentado
+# salvo que se acepte como otro factor.
+# gpu:
+#   batch_size: 16
+#   tf32: true
+#   # mixed_precision: bf16

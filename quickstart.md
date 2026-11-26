@@ -100,6 +100,11 @@ Si existe, sustituye `dataset.data_path` de todos los configs de ese corpus al c
 `config.json` de cada corrida guarda la ruta realmente usada. Una ruta inexistente hace fallar la
 carga en vez de volver a la del YAML.
 
+El mismo fichero admite una sección opcional `gpu` para adaptar el entrenamiento a la tarjeta
+de esa máquina sin cambiar el experimento: `batch_size` es el batch físico y la acumulación se
+recalcula para conservar el batch efectivo del YAML (`batch_size × gradient_accumulation_steps`);
+`tf32: true` activa TF32 en GPUs Ampere o posteriores. Ver `config\local_paths.example.yaml`.
+
 ---
 
 ## 5. Entrenar

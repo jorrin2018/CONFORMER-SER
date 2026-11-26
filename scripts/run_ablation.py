@@ -71,7 +71,7 @@ from src.ablation_studies.ablation_30_dirichlet import Ablation30Model
 from src.utils.metrics import EmotionMetrics, compute_class_weights, plot_training_curves
 from src.utils.logger import setup_logger, TensorBoardLogger, ExperimentTracker, print_model_summary
 from src.utils.losses import create_loss_function, log_loss_contract_traceability
-from src.utils.local_paths import apply_local_paths
+from src.utils.local_paths import apply_local_paths, apply_tf32
 from src.train import (
     create_dataloaders,
     train_epoch,
@@ -223,7 +223,7 @@ def create_ablation_model(study_number: int, config: dict, device: str, logger):
     elif study_number in (44, 45, 46, 55, 56, 57, 64, 65, 72, 74, 75, 76, 77, 79, 81, 83, 85,
                           87, 88, 89, 90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103,
                           104, 105, 106, 107, 108, 109, 110,
-                          113, 114, 115, 116, 118, 120, 121, 122, 123, 124, 125, 126):
+                          113, 114, 115, 116, 118, 120, 121, 122, 123, 124, 125, 126, 127):
         # 111-119: la misma fusion con encoders clasicos (src/models/classic_encoders.py).
         # Ablations 44-46, 55-57: Conflict-Aware Cross-Attention (trimodal) with alternative heads.
         # 55-57: mismo diseño que 45 (MultiScaleTemporal) con distinto audio_encoder (WavLM, HuBERT, Emotion2Vec).
@@ -270,7 +270,7 @@ def create_ablation_model(study_number: int, config: dict, device: str, logger):
         # Ablation 63: Fine-tuned Study 45 (lower dropout, lower label smoothing)
         model = Ablation34Model(config)
     else:
-        raise ValueError(f"Invalid study number: {study_number}. Must be 1-50 or 52-126 (study 51 does not exist).")
+        raise ValueError(f"Invalid study number: {study_number}. Must be 1-50 or 52-127 (study 51 does not exist).")
     
     model = model.to(device)
     print_model_summary(model, logger)
@@ -304,11 +304,18 @@ def _run_ablation_with_config(
     np.random.seed(seed)
     if device == 'cuda':
         torch.cuda.manual_seed(seed)
+    # compute.allow_tf32 lo pone config/local_paths.yaml (seccion gpu); sin el, el default de torch.
+    apply_tf32(config)
     
     # Setup logging
     log_dir = config['logging']['log_dir']
     logger = setup_logger(f'ablation_{study_number}', log_dir)
     logger.info(f"Starting Ablation Study {study_number} on {device}")
+    logger.info(
+        f"Batch fisico {config['training']['batch_size']} x acumulacion "
+        f"{config['training'].get('gradient_accumulation_steps', 1)}; "
+        f"TF32 matmul={torch.backends.cuda.matmul.allow_tf32}; "
+        f"mixed_precision={config['training'].get('mixed_precision', False)}")
     logger.info(f"Configuration: {config}")
     
     # Setup TensorBoard
@@ -1730,7 +1737,7 @@ def main():
     """Main function to run all ablation studies."""
     parser = argparse.ArgumentParser(description='Run ablation studies')
     parser.add_argument('--study', type=int, default=None,
-                        help='Run specific study (1-50, 52-126; there is no study 51). If not specified, runs all.')
+                        help='Run specific study (1-50, 52-127; there is no study 51). If not specified, runs all.')
     parser.add_argument('--iemocap-path', type=str, default=None, dest='iemocap_path',
                         help='Ruta de IEMOCAP_full_release en ESTA maquina (sustituye la del YAML '
                              'en los estudios de IEMOCAP). Equivale a la variable CAMF_IEMOCAP_PATH.')
@@ -1930,13 +1937,14 @@ def main():
         (124, "config/ablation/ablation_124_bimodal_mult.yaml"),  # 123 + atencion transmodal bidireccional de MulT
         (125, "config/ablation/ablation_125_bimodal_crossfit_detector.yaml"),  # 123 + detector con expertos fuera de muestra
         (126, "config/ablation/ablation_126_bimodal_mult_crossfit.yaml"),  # 124 + detector con cross-fitting
+        (127, "config/ablation/ablation_127_trimodal_mult.yaml"),  # 74 (con rama mel) + MulT; = 124 con la rama mel
     ]
     
     # Filter studies if specific one requested
     if args.study is not None:
         studies = [s for s in studies if s[0] == args.study]
         if not studies:
-            print(f"Error: Study {args.study} not found. Valid studies: 1-50, 52-126 (there is no study 51)")
+            print(f"Error: Study {args.study} not found. Valid studies: 1-50, 52-127 (there is no study 51)")
             return
     
     # Run each study

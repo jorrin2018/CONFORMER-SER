@@ -487,6 +487,7 @@ Conclusiones de la presentación de avances (noviembre de 2026):
 | 124 | 123 | + transformador transmodal de MulT: texto → audio y audio → texto, 4 capas, d = 256 |
 | 125 | 123 | + detector con cross-fitting |
 | 126 | 124 | + detector con cross-fitting (la propuesta completa) |
+| 127 | 74 | + MulT **con** la rama mel (fusión de tres tokens). Es el 124 con la rama mel de vuelta: 127 − 124 mide la rama mel con MulT y 127 − 74 mide MulT con la rama mel |
 
 **Detector con cross-fitting.** Por enunciado recibe 14 rasgos de los expertos de audio y
 texto (log-probabilidades, entropía, probabilidad máxima, si coinciden y número de

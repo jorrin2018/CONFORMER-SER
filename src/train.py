@@ -1327,6 +1327,9 @@ def main():
         torch.backends.cudnn.benchmark = False
         os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     torch.use_deterministic_algorithms(True, warn_only=True)
+    # compute.allow_tf32 lo pone config/local_paths.yaml (seccion gpu).
+    from src.utils.local_paths import apply_tf32
+    apply_tf32(config)
     
     # Setup logging
     logger = setup_logger('train', config['logging']['log_dir'])

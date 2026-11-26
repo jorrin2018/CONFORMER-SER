@@ -9,8 +9,9 @@ Rama: `lab/revision-noviembre`. Contiene todo lo de `feature/sota-studies` más
 | 124 | 123 + atención transmodal de MulT | 123 |
 | 125 | 123 + detector de conflicto con cross-fitting | 123 |
 | 126 | MulT + detector con cross-fitting | 124 y 123 |
+| 127 | MulT **con** rama mel (el 74 + MulT) | 124 (aquí) y 74 (PC principal) |
 
-Cada uno con 3 semillas (42, 123, 456) y LOSO de 5 folds: 12 corridas.
+Cada uno con 3 semillas (42, 123, 456) y LOSO de 5 folds: 15 corridas.
 
 ## 1. Traer el código
 
@@ -79,8 +80,22 @@ En dos ventanas de PowerShell:
 
 Si alguna se cae por memoria, cierra una y deja la otra: la cola retoma sola.
 
-**No cambiar `batch_size` ni `gradient_accumulation_steps`** aunque la GPU tenga más
-memoria: el 98 se entrenó con batch 4 × 8 de acumulación, y cambiarlo sería otro factor.
+**Batch efectivo fijo en 32.** El 98 se entrenó con batch 4 × 8 de acumulación. Lo que
+define el experimento es el producto (muestras por paso del optimizador), no cuántas van
+juntas a la GPU: el audio se rellena a 8 s por muestra y la cabeza no tiene BatchNorm. Para
+aprovechar la 3090 Ti, `config\local_paths.yaml` sube el batch físico y recalcula la
+acumulación sin tocar los YAML:
+
+```yaml
+gpu:
+  batch_size: 16   # 4 x 8 -> 16 x 2 (efectivo 32)
+  tf32: true
+```
+
+Medido en el 124 (fold S1): 4 × 8 en fp32, 0.036 s/muestra y 2.5 GB; 16 × 2 con TF32,
+0.023 s/muestra y 4.9 GB (≈ 1.6× más rápido). `mixed_precision: bf16` baja a 0.015 s/muestra,
+pero cambia la numérica respecto al 98: solo si se acepta como otro factor. El `config.json`
+de cada fold guarda el batch y la acumulación realmente usados.
 
 ## 5. Traer los resultados
 

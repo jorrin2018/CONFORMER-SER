@@ -19,6 +19,7 @@ real del fold, y comprueba lo que cada estudio dice que cambia:
   124  + MulT: capas transmodales con su grupo de lr, que se mueven tras un paso.
   125  + detector con cross-fitting: el batch trae los 14 rasgos de los expertos.
   126  MulT + detector.
+  127  MulT con rama mel (el 74 + MulT): el ViT se carga y la fusion es de tres tokens.
 
 Ademas, para todos: un paso de optimizacion con perdida finita y, en CUDA, el pico de
 memoria de ese paso con el batch del config, para saber si cabe en tu GPU.
@@ -86,7 +87,7 @@ def fold_config(study: int, fold: int, tiny: bool, seed: int) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--study", type=int, required=True,
-                    choices=list(range(98, 111)) + [123, 124, 125, 126])
+                    choices=list(range(98, 111)) + [123, 124, 125, 126, 127])
     ap.add_argument("--fold", type=int, default=1)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--device", default="cuda")
@@ -170,7 +171,10 @@ def main() -> int:
         ok(model._vision_stream == "remove", "vision_stream = remove (sin rama mel)")
         ok(isinstance(model.fusion, FusionBimodal), "fusion de dos tokens")
         ok(sum(p.numel() for p in model.vision_encoder.parameters()) == 0, "el ViT no se cargo")
-    if args.study in (124, 126):
+    if args.study == 127:
+        ok(model._vision_stream == "on", "vision_stream = on (con rama mel)")
+        ok(sum(p.numel() for p in model.vision_encoder.parameters()) > 0, "el ViT se cargo")
+    if args.study in (124, 126, 127):
         from src.models.mult import MulTTransmodal
         ok(isinstance(model.crossmodal, MulTTransmodal), "atencion transmodal de MulT")
     if args.study in (125, 126):
@@ -187,7 +191,7 @@ def main() -> int:
     audio, ids, mask, y = (batch[k].to(dev) for k in
                            ("audio", "text_input_ids", "text_attention_mask", "labels"))
     opt = create_ablation_optimizer(model, cfg, args.study)
-    if args.study in (101, 124, 126):
+    if args.study in (101, 124, 126, 127):
         cm = [p for n, p in model.named_parameters() if n.startswith("crossmodal.")]
         ok(bool(cm), f"capas crossmodal: {sum(p.numel() for p in cm):,} parametros")
         lr = [g["lr"] for g in opt.param_groups
@@ -210,7 +214,7 @@ def main() -> int:
     if args.study in (98, 105, 106, 107, 108, 109, 110):
         ok(not llamadas, "el ViT no se ejecuto")
         ok(int(torch.count_nonzero(out["vision_features"])) == 0, "vector de vision = 0")
-    if args.study in (101, 124, 126):
+    if args.study in (101, 124, 126, 127):
         ok(any(not torch.equal(a, p) for a, p in zip(antes, cm)), "los pesos crossmodal se movieron")
 
     n = sum(p.numel() for p in model.parameters())

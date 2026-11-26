@@ -46,6 +46,7 @@ ESPERADO = {
     124: (123, MULT),
     125: (123, DET),
     126: (124, DET),
+    127: (74, MULT),   # MulT con rama mel; = 124 sin vision_stream: remove
 }
 
 
@@ -247,3 +248,52 @@ def test_local_paths_missing_dir_fails(monkeypatch, tmp_path):
     monkeypatch.delenv("CAMF_IEMOCAP_PATH", raising=False)
     with pytest.raises(FileNotFoundError):
         _cfg(123)
+
+
+def test_local_gpu_keeps_effective_batch(monkeypatch):
+    """gpu.batch_size cambia el batch fisico y recalcula la acumulacion: 4x8 -> 16x2."""
+    from src.utils import local_paths
+    monkeypatch.setattr(local_paths, "_gpu_cache", {"batch_size": 16, "tf32": True})
+    cfg = _cfg(124)
+    t = cfg["training"]
+    assert (t["batch_size"], t["gradient_accumulation_steps"]) == (16, 2)
+    assert cfg["evaluation"]["batch_size"] == 16
+    assert cfg["compute"]["allow_tf32"] is True
+    assert t["mixed_precision"] is False  # solo cambia si se escribe en la seccion gpu
+    # Idempotente: aplicarlo otra vez (p. ej. run_test_only sobre el config.json) no cambia nada.
+    local_paths.apply_local_gpu(cfg)
+    assert (t["batch_size"], t["gradient_accumulation_steps"]) == (16, 2)
+
+
+def test_local_gpu_uses_divisor_of_effective_batch(monkeypatch):
+    """Si el pedido no divide al batch efectivo se usa el mayor divisor que no lo supera."""
+    from src.utils import local_paths
+    monkeypatch.setattr(local_paths, "_gpu_cache", {"batch_size": 12})
+    t = _cfg(123)["training"]
+    assert (t["batch_size"], t["gradient_accumulation_steps"]) == (8, 4)
+    monkeypatch.setattr(local_paths, "_gpu_cache", {"batch_size": 64})
+    t = _cfg(123)["training"]
+    assert (t["batch_size"], t["gradient_accumulation_steps"]) == (32, 1)
+
+
+def test_local_gpu_absent_leaves_yaml(monkeypatch):
+    """Sin seccion gpu se usan los valores del YAML (4x8, sin TF32 explicito)."""
+    cfg = _cfg(123)
+    t = cfg["training"]
+    assert (t["batch_size"], t["gradient_accumulation_steps"]) == (4, 8)
+    assert "allow_tf32" not in cfg.get("compute", {})
+
+
+def test_127_is_trimodal_with_mult():
+    """127 = MulT con rama mel: fusion de tres tokens (la del 74) sobre las salidas de MulT."""
+    from src.models.fusion import ConflictAwareCrossAttentionFusion
+    m, _ = _model(127)
+    assert isinstance(m.crossmodal, MulTTransmodal)
+    assert m._vision_stream == "on"
+    assert isinstance(m.fusion, ConflictAwareCrossAttentionFusion)
+    assert sum(p.numel() for p in m.vision_encoder.parameters()) > 0
+    m.eval()
+    audio, ids, mask, y, batch = _batch()
+    out = multimodal_forward(m, audio, ids, mask, y, batch={})
+    assert out["logits"].shape == (3, 4)
+    assert torch.count_nonzero(out["vision_features"]) > 0

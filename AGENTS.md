@@ -27,7 +27,7 @@ audio, text and vision streams. Everything else in the repo exists to train, abl
 CONFORMER-SER/
 ├── config/
 │   ├── config.yaml                 # baseline config (set dataset.data_path here)
-│   ├── local_paths.example.yaml    # template for local_paths.yaml: per-machine corpus paths (gitignored)
+│   ├── local_paths.example.yaml    # template for local_paths.yaml: per-machine corpus paths + gpu (physical batch, TF32; effective batch kept) (gitignored)
 │   ├── config_audio_only.yaml
 │   ├── experiment_lightweight.yaml
 │   └── ablation/                   # 68 ablation YAMLs + ABLATION_SUMMARY.md (canonical catalog)
@@ -82,7 +82,7 @@ is the most common failure in this repo.
 
 ## 4. Ablation studies
 
-- **Valid study numbers: `1–50` and `52–126`.** There is **no study 51**.
+- **Valid study numbers: `1–50` and `52–127`.** There is **no study 51**.
   The range is enforced by `create_ablation_model()` in `scripts/run_ablation.py`.
 - Many studies **reuse the same model class** with a different YAML. `create_ablation_model()` is
   the single source of truth for the study number → model class mapping — read it before assuming
@@ -233,6 +233,7 @@ low-level sequence, pre-LN, sinusoidal positions; it changes the fusion input di
 | 124 | 123 | + MulT crossmodal transformer A↔T (4 layers, d 256) |
 | 125 | 123 | + cross-fitted conflict detector |
 | 126 | 124 | + cross-fitted conflict detector |
+| 127 | 74 | + MulT, mel stream kept (3-token fusion); = 124 with the mel stream back |
 
 Read-only helpers: `scripts/demo_emocion.py` (live demo: 71 / 73 / 98 side by side on one utterance) and
 `scripts/comparar_estudios.py A B` (paired per-fold comparison with the adoption rule).
